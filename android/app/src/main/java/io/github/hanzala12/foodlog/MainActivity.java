@@ -47,7 +47,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     super.onCreate(state);
     prefs = getSharedPreferences("steps", MODE_PRIVATE);
     web = new WebView(this);
-    web.setBackgroundColor(0xFF0D1015);
+    web.setBackgroundColor(0xFF100E0C);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.addJavascriptInterface(new Bridge(), "AndroidApp");
