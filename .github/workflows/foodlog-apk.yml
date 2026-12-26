@@ -15,6 +15,11 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      # Reuse one signing key so a newer app can install over the old one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: foodlog-signing-key-v1
       - run: gradle -p android assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk FoodLog.apk
       - run: |

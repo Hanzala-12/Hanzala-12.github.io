@@ -40,11 +40,13 @@ public class MainActivity extends Activity implements SensorEventListener {
   private WebView web;
   private ValueCallback<Uri[]> picker;
   private SharedPreferences prefs;
+  private long seen = -1; // last sensor value while the app has been open
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
     prefs = getSharedPreferences("steps", MODE_PRIVATE);
     web = new WebView(this);
+    web.setBackgroundColor(0xFF0E1117);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.addJavascriptInterface(new Bridge(), "AndroidApp");
@@ -103,24 +105,36 @@ public class MainActivity extends Activity implements SensorEventListener {
     if (web.canGoBack()) web.goBack(); else super.onBackPressed();
   }
 
-  /** Fallback for phones where Health Connect does not count steps itself. */
+  /** Live counting while the app is on screen. */
   private void listen() {
     if (!granted(Manifest.permission.ACTIVITY_RECOGNITION)) return;
     SensorManager sm = (SensorManager) getSystemService(SENSOR_SERVICE);
     Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
     sm.unregisterListener(this);
-    if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_UI);
+    seen = -1;
+    if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_UI, 0);
+  }
+
+  /** True once Health Connect has supplied steps, so it covers the time the app was closed. */
+  private boolean healthConnectCounts() {
+    return Build.VERSION.SDK_INT >= 34 && granted(HC_STEPS) && prefs.getBoolean("hc", false);
   }
 
   @Override public void onSensorChanged(SensorEvent e) {
     long now = (long) e.values[0];
     String today = LocalDate.now().toString();
-    long last = prefs.getLong("last", -1);
     long add = 0;
-    // Steps since a reading on an earlier day cannot be split by day, so they are left out.
-    if (last >= 0 && today.equals(prefs.getString("lastDay", ""))) add = now >= last ? now - last : now;
-    prefs.edit().putLong("last", now).putString("lastDay", today)
-        .putLong(today, prefs.getLong(today, 0) + add).apply();
+    if (seen >= 0) {
+      add = Math.max(0, now - seen);
+    } else if (!healthConnectCounts() && today.equals(prefs.getString("lastDay", ""))) {
+      // Without Health Connect, catch up on steps taken since the last reading today.
+      long last = prefs.getLong("last", -1);
+      if (last >= 0) add = now >= last ? now - last : now;
+    }
+    seen = now;
+    long total = prefs.getLong(today, 0) + add;
+    prefs.edit().putLong("last", now).putString("lastDay", today).putLong(today, total).apply();
+    send(today, total);
   }
 
   @Override public void onAccuracyChanged(Sensor s, int a) { }
@@ -133,7 +147,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     LocalDate d;
     try { d = LocalDate.parse(day); } catch (Exception e) { return; }
     String key = d.toString();
-    long own = prefs.getLong(key, 0);
+    long own = prefs.getLong(key, 0); // never goes down within a day
     ZoneId zone = ZoneId.systemDefault();
     Instant start = d.atStartOfDay(zone).toInstant();
     Instant end = d.plusDays(1).atStartOfDay(zone).toInstant();
@@ -147,7 +161,12 @@ public class MainActivity extends Activity implements SensorEventListener {
       hc.aggregate(q, getMainExecutor(), new OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException>() {
         @Override public void onResult(AggregateRecordsResponse<Long> r) {
           Long v = r.get(StepsRecord.STEPS_COUNT_TOTAL);
-          send(key, Math.max(v == null ? 0 : v, own));
+          long fromPhone = v == null ? 0 : v;
+          long total = Math.max(fromPhone, prefs.getLong(key, 0));
+          SharedPreferences.Editor ed = prefs.edit().putLong(key, total);
+          if (fromPhone > 0) ed.putBoolean("hc", true);
+          ed.apply();
+          send(key, total);
         }
         @Override public void onError(HealthConnectException e) { send(key, own); }
       });
@@ -156,6 +175,8 @@ public class MainActivity extends Activity implements SensorEventListener {
 
   public class Bridge {
     @JavascriptInterface public boolean hasSteps() { return allowed(); }
+
+    @JavascriptInterface public boolean isLive() { return granted(Manifest.permission.ACTIVITY_RECOGNITION); }
 
     @JavascriptInterface public void askSteps() { runOnUiThread(() -> askPermissions()); }
 
