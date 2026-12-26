@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'io.github.hanzala12.foodlog'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'io.github.hanzala12.foodlog'
+    minSdk 29
+    targetSdk 34
+    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+    versionName '1.0'
+  }
+  buildTypes { release { signingConfig signingConfigs.debug } }
+  lint { checkReleaseBuilds false }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

@@ -54,7 +54,7 @@ input::-webkit-inner-spin-button{-webkit-appearance:none}details summary{cursor:
 <div class="meter pro"><div id="prot"></div><div class="bar"><i id="pbar"></i></div></div></div>
 <p style="color:var(--bad)" id="warn"></p>
 <h2>Water</h2><div class="card"><b id="water"></b><div class="glasses" id="glasses"></div><div class="row"><button class="fix" id="wminus" aria-label="Remove a glass">−</button><button class="go" id="wplus">Add 1 glass (250 ml)</button></div><p class="mut" id="nudge"></p></div>
-<h2>Steps</h2><div class="card"><label>Steps so far (copy from your phone's step app)<input id="tsteps" type="number" inputmode="numeric" placeholder="0"></label><div class="bar"><i id="sbar"></i></div><p class="mut" id="sinfo"></p></div>
+<h2>Steps</h2><div class="card"><label>Steps so far (copy from your phone's step app)<input id="tsteps" type="number" inputmode="numeric" placeholder="0"></label><div class="bar"><i id="sbar"></i></div><p class="mut" id="sinfo"></p><button class="wide" id="sallow" hidden>Count my steps automatically</button></div>
 <h2>Eaten</h2><div id="list"></div><button class="wide" id="copy">Copy yesterday's food</button>
 <div id="planbox"><h2>From your plan</h2><div class="list" id="plan"></div></div>
 </div>
@@ -321,7 +321,7 @@ const cleanGym=o=>byDate(o,v=>{const day={};for(const [n,x] of Object.entries(v)
 const cleanMine=o=>Object.fromEntries(Object.entries(obj(o)).filter(([i,f])=>/^my\d+$/.test(i)&&f&&typeof f.n=='string'&&num(f.k,900)&&num(f.p,100)&&num(f.g,5000)&&+f.g>0).map(([i,f])=>[i,{n:f.n,c:'My foods',k:+f.k,p:+f.p,u:'serving',g:+f.g}]));
 const cleanProf=p=>p&&num(p.age,120)&&num(p.kg,400)&&num(p.ft,8)&&num(p.inch,11)?p:null;
 let today=iso(new Date()),date=today,month=today.slice(0,7),days=cleanDays(get('days')),body=cleanBody(get('body')),prof=cleanProf(get('profile')),mine=cleanMine(get('mine')),gym=cleanGym(get('gym')),last=get('last')||{};
-const installed=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
+const installed=!!window.AndroidApp||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 let gkeep=null,slot=nowSlot(),dish=[],undo=null,tab='today',cat='',pick='egg',mode='g',oil='',oiln=1,edit=null,where=get('where')||'Gym',which='',tt;
 Object.assign(F,mine);
 const say=(t,u)=>{undo=u||null;$('toast').innerHTML=esc(t)+(u?'<button id="undo">Undo</button>':'');$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?6000:1800)};
@@ -469,7 +469,7 @@ function sugg(){const p=form();if(!(p.age&&p.ft&&p.inch!==''&&p.kg))return $('su
  $('sugg').textContent=`You burn about ${c.burn} kcal a day. Suggested: ${c.k} kcal and ${c.p} g protein. Leave the two boxes below empty to use this.`+(p.age<18?' Under 18: talk to a doctor before dieting.':'')}
 function fill(){if(prof)for(const [k,v] of Object.entries(prof)){const el=$('pf').elements[k];if(el)el.type=='checkbox'?el.checked=v:el.value=v}sugg()}
 $('pf').oninput=sugg;$('pf').onsubmit=e=>{e.preventDefault();prof=form();put('profile',prof);if(days[today]){days[today].t=goals().k;put('days',days)}render();go('today');say('Profile saved')};
-$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({days,body,profile:prof,mine,gym})],{type:'application/json'}));a.download='food-log-backup-'+today+'.json';a.click();put('backedUp',Date.now());render()};
+$('exp').onclick=()=>{if(window.AndroidApp){const ok=AndroidApp.save('food-log-backup-'+today+'-'+Date.now()+'.json',JSON.stringify({days,body,profile:prof,mine,gym}));if(ok){put('backedUp',Date.now());render()}say(ok?'Backup saved in Downloads':'Could not save the backup');return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({days,body,profile:prof,mine,gym})],{type:'application/json'}));a.download='food-log-backup-'+today+'.json';a.click();put('backedUp',Date.now());render()};
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async()=>{try{const x=JSON.parse(await $('file').files[0].text()),ok=o=>o&&typeof o=='object'&&!Array.isArray(o);if(!ok(x.days)||!ok(x.body)||!Object.values(x.days).every(v=>v&&Array.isArray(v.items)))throw 0;Object.assign(days,cleanDays(x.days));Object.assign(body,cleanBody(x.body));Object.assign(mine,cleanMine(x.mine));Object.assign(F,mine);Object.assign(gym,cleanGym(x.gym));put('days',days);put('body',body);put('mine',mine);put('gym',gym);if(cleanProf(x.profile)){prof=x.profile;put('profile',prof);fill()}render();prof?go('today'):show('me');say('Backup restored')}catch{say('That file is not a food log backup')}$('file').value=''};
 const url=location.origin+location.pathname;
@@ -488,6 +488,14 @@ document.addEventListener('visibilitychange',()=>{const t=iso(new Date());if(t!=
 function upgrade(){for(const day of Object.values(gym)){if(day.w)continue;const used=Object.keys(day).filter(n=>n!='steps'&&Object.keys(day[n]).length);
   for(const w of ['A','B'])if(used.some(n=>Object.values(GYM).some(g=>g[w].some(m=>m[0]==n))&&!Object.values(GYM).some(g=>g[w=='A'?'B':'A'].some(m=>m[0]==n))))day.w=day.w||w}
  const k=goals().k;for(const day of Object.values(days))day.t||=k;put('days',days);put('gym',gym)}
+if(window.AndroidApp){
+ $('share').parentNode.hidden=true;$('remind').hidden=true;
+ $('tsteps').parentNode.firstChild.textContent='Steps, counted by your phone';
+ window.onSteps=(d,n)=>{if(n>0&&n!=gym[d]?.steps&&document.activeElement!=$('tsteps')){(gym[d]||={}).steps=n;put('gym',gym);render()}};
+ const poll=()=>{if(document.hidden)return;const ok=AndroidApp.hasSteps();$('sallow').hidden=ok;if(ok)AndroidApp.readSteps(date)};
+ $('sallow').onclick=()=>AndroidApp.askSteps();
+ setInterval(poll,5000);document.addEventListener('visibilitychange',poll);addEventListener('focus',poll);setTimeout(poll,500);
+}
 upgrade();$('gotit').onclick=()=>{put('tips',1);render()};$('bknow').onclick=()=>$('exp').click();
 fill();render();show(prof?'today':'me');
 </script></body></html>

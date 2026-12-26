@@ -1,0 +1,178 @@
+package io.github.hanzala12.foodlog;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.health.connect.AggregateRecordsRequest;
+import android.health.connect.AggregateRecordsResponse;
+import android.health.connect.HealthConnectException;
+import android.health.connect.HealthConnectManager;
+import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.datatypes.StepsRecord;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.OutcomeReceiver;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+public class MainActivity extends Activity implements SensorEventListener {
+  private static final String HOME = "https://hanzala-12.github.io/food-log/";
+  private static final String HC_STEPS = "android.permission.health.READ_STEPS";
+  private WebView web;
+  private ValueCallback<Uri[]> picker;
+  private SharedPreferences prefs;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    prefs = getSharedPreferences("steps", MODE_PRIVATE);
+    web = new WebView(this);
+    web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setDomStorageEnabled(true);
+    web.addJavascriptInterface(new Bridge(), "AndroidApp");
+    web.setWebViewClient(new WebViewClient() {
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        if (r.getUrl().toString().startsWith(HOME)) return false;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
+        return true;
+      }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+        if (picker != null) picker.onReceiveValue(null);
+        picker = cb;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try { startActivityForResult(i, 1); } catch (Exception e) { picker = null; return false; }
+        return true;
+      }
+    });
+    setContentView(web);
+    web.loadUrl(HOME);
+    if (state == null && !allowed()) askPermissions();
+  }
+
+  private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+  private boolean allowed() {
+    return (Build.VERSION.SDK_INT >= 34 && granted(HC_STEPS)) || granted(Manifest.permission.ACTIVITY_RECOGNITION);
+  }
+
+  private void askPermissions() {
+    String[] wanted = Build.VERSION.SDK_INT >= 34
+        ? new String[] { Manifest.permission.ACTIVITY_RECOGNITION, HC_STEPS }
+        : new String[] { Manifest.permission.ACTIVITY_RECOGNITION };
+    requestPermissions(wanted, 2);
+  }
+
+  @Override protected void onActivityResult(int req, int result, Intent data) {
+    if (req == 1 && picker != null) {
+      picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+      picker = null;
+    }
+  }
+
+  @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) { listen(); }
+
+  @Override protected void onResume() { super.onResume(); web.onResume(); listen(); }
+
+  @Override protected void onPause() {
+    ((SensorManager) getSystemService(SENSOR_SERVICE)).unregisterListener(this);
+    web.onPause();
+    super.onPause();
+  }
+
+  @Override public void onBackPressed() {
+    if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+  }
+
+  /** Fallback for phones where Health Connect does not count steps itself. */
+  private void listen() {
+    if (!granted(Manifest.permission.ACTIVITY_RECOGNITION)) return;
+    SensorManager sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+    Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+    sm.unregisterListener(this);
+    if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_UI);
+  }
+
+  @Override public void onSensorChanged(SensorEvent e) {
+    long now = (long) e.values[0];
+    String today = LocalDate.now().toString();
+    long last = prefs.getLong("last", -1);
+    long add = 0;
+    // Steps since a reading on an earlier day cannot be split by day, so they are left out.
+    if (last >= 0 && today.equals(prefs.getString("lastDay", ""))) add = now >= last ? now - last : now;
+    prefs.edit().putLong("last", now).putString("lastDay", today)
+        .putLong(today, prefs.getLong(today, 0) + add).apply();
+  }
+
+  @Override public void onAccuracyChanged(Sensor s, int a) { }
+
+  private void send(String day, long steps) {
+    runOnUiThread(() -> web.evaluateJavascript("window.onSteps&&onSteps('" + day + "'," + steps + ")", null));
+  }
+
+  private void read(String day) {
+    LocalDate d;
+    try { d = LocalDate.parse(day); } catch (Exception e) { return; }
+    String key = d.toString();
+    long own = prefs.getLong(key, 0);
+    ZoneId zone = ZoneId.systemDefault();
+    Instant start = d.atStartOfDay(zone).toInstant();
+    Instant end = d.plusDays(1).atStartOfDay(zone).toInstant();
+    if (end.isAfter(Instant.now())) end = Instant.now();
+    if (Build.VERSION.SDK_INT < 34 || !granted(HC_STEPS) || !start.isBefore(end)) { send(key, own); return; }
+    try {
+      HealthConnectManager hc = getSystemService(HealthConnectManager.class);
+      AggregateRecordsRequest<Long> q = new AggregateRecordsRequest.Builder<Long>(
+          new TimeInstantRangeFilter.Builder().setStartTime(start).setEndTime(end).build())
+          .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
+      hc.aggregate(q, getMainExecutor(), new OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException>() {
+        @Override public void onResult(AggregateRecordsResponse<Long> r) {
+          Long v = r.get(StepsRecord.STEPS_COUNT_TOTAL);
+          send(key, Math.max(v == null ? 0 : v, own));
+        }
+        @Override public void onError(HealthConnectException e) { send(key, own); }
+      });
+    } catch (Exception e) { send(key, own); }
+  }
+
+  public class Bridge {
+    @JavascriptInterface public boolean hasSteps() { return allowed(); }
+
+    @JavascriptInterface public void askSteps() { runOnUiThread(() -> askPermissions()); }
+
+    @JavascriptInterface public void readSteps(String day) { runOnUiThread(() -> read(day)); }
+
+    @JavascriptInterface public boolean save(String name, String text) {
+      try {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Downloads.DISPLAY_NAME, name.replaceAll("[^A-Za-z0-9._-]", "_"));
+        v.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        try (OutputStream out = getContentResolver().openOutputStream(u)) {
+          out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        return true;
+      } catch (Exception e) { return false; }
+    }
+  }
+}
