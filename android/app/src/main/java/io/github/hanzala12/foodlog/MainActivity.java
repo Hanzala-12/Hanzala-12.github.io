@@ -6,6 +6,7 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.view.HapticFeedbackConstants;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -46,7 +47,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     super.onCreate(state);
     prefs = getSharedPreferences("steps", MODE_PRIVATE);
     web = new WebView(this);
-    web.setBackgroundColor(0xFF0E1117);
+    web.setBackgroundColor(0xFF0D1015);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.addJavascriptInterface(new Bridge(), "AndroidApp");
@@ -91,9 +92,18 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
   }
 
-  @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) { listen(); }
+  @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+    if (req == 3) {
+      boolean ok = Reminder.allowed(this);
+      Reminder.set(this, ok);
+      web.evaluateJavascript("window.onReminders&&onReminders(" + ok + ")", null);
+    } else listen();
+  }
 
-  @Override protected void onResume() { super.onResume(); web.onResume(); listen(); }
+  @Override protected void onResume() {
+    super.onResume(); web.onResume(); listen();
+    if (Reminder.isOn(this)) Reminder.set(this, true); // a force-stop drops alarms
+  }
 
   @Override protected void onPause() {
     ((SensorManager) getSystemService(SENSOR_SERVICE)).unregisterListener(this);
@@ -178,9 +188,40 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @JavascriptInterface public boolean isLive() { return granted(Manifest.permission.ACTIVITY_RECOGNITION); }
 
-    @JavascriptInterface public void askSteps() { runOnUiThread(() -> askPermissions()); }
+    @JavascriptInterface public void askSteps() {
+      runOnUiThread(() -> {
+        // After "Don't allow" twice Android shows no dialog, so open the app's settings page instead.
+        if (prefs.getBoolean("asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)) {
+          startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+              Uri.fromParts("package", getPackageName(), null)));
+        } else { prefs.edit().putBoolean("asked", true).apply(); askPermissions(); }
+      });
+    }
 
     @JavascriptInterface public void readSteps(String day) { runOnUiThread(() -> read(day)); }
+
+    @JavascriptInterface public void haptic(int kind) {
+      runOnUiThread(() -> web.performHapticFeedback(
+          kind == 2 ? HapticFeedbackConstants.LONG_PRESS
+          : kind == 1 ? (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY)
+          : HapticFeedbackConstants.CLOCK_TICK));
+    }
+
+    @JavascriptInterface public boolean remindersOn() { return Reminder.isOn(MainActivity.this) && Reminder.allowed(MainActivity.this); }
+
+    @JavascriptInterface public void setReminders(boolean on) {
+      runOnUiThread(() -> {
+        if (on && Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+          requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 3);
+          return;
+        }
+        boolean ok = on && Reminder.allowed(MainActivity.this);
+        Reminder.set(MainActivity.this, ok);
+        web.evaluateJavascript("window.onReminders&&onReminders(" + (ok || !on) + ")", null);
+      });
+    }
+
+    @JavascriptInterface public void setWaterDone(String day, boolean done) { Reminder.done(MainActivity.this, day, done); }
 
     @JavascriptInterface public boolean save(String name, String text) {
       try {
