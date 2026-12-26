@@ -54,6 +54,7 @@ input::-webkit-inner-spin-button{-webkit-appearance:none}details summary{cursor:
 <div class="meter pro"><div id="prot"></div><div class="bar"><i id="pbar"></i></div></div></div>
 <p style="color:var(--bad)" id="warn"></p>
 <h2>Water</h2><div class="card"><b id="water"></b><div class="glasses" id="glasses"></div><div class="row"><button class="fix" id="wminus" aria-label="Remove a glass">−</button><button class="go" id="wplus">Add 1 glass (250 ml)</button></div><p class="mut" id="nudge"></p></div>
+<h2>Steps</h2><div class="card"><label>Steps so far (copy from your phone's step app)<input id="tsteps" type="number" inputmode="numeric" placeholder="0"></label><div class="bar"><i id="sbar"></i></div><p class="mut" id="sinfo"></p></div>
 <h2>Eaten</h2><div id="list"></div><button class="wide" id="copy">Copy yesterday's food</button>
 <div id="planbox"><h2>From your plan</h2><div class="list" id="plan"></div></div>
 </div>
@@ -171,11 +172,6 @@ tikka|Chicken tikka|Fast food & snacks|170|27|piece|150|chicken boti
 seekh|Seekh kebab|Fast food & snacks|250|18|kebab|60
 shami|Shami kebab|Fast food & snacks|220|15|kebab|60
 chapli|Chapli kebab|Fast food & snacks|290|16|kebab|120
-shaw|Chicken shawarma|Fast food & snacks|220|12|wrap|250
-zinger|Zinger burger|Fast food & snacks|260|12|burger|220
-burger|Chicken burger|Fast food & snacks|230|13|burger|200
-pizza|Pizza|Fast food & snacks|270|11|slice|110
-fries|French fries|Fast food & snacks|310|3.4|serving|115
 samosa|Samosa|Fast food & snacks|300|6|samosa|80
 pakora|Pakora|Fast food & snacks|315|8|piece|25
 roll|Paratha roll|Fast food & snacks|280|12|roll|200
@@ -248,7 +244,37 @@ aparatha|Aloo paratha|Roti & rice|260|5.5|paratha|150|aloo paratha
 saag|Saag, with a little oil|Cooked dishes|110|3.5|cup|200|sarson palak
 moong|Moong dal, cooked|Beans & dal|105|7|cup|240|daal mung
 cdal|Chana dal, cooked|Beans & dal|140|8|cup|220|daal
-liver|Beef or mutton liver, cooked|Meat & fish|191|29.1|serving|100`.trim().split('\n').forEach(l=>{const [id,n,c,k,p,u,g,al='']=l.split('|');F[id]={n,c,k:+k,p:+p,u,g:+g,al}});
+liver|Beef or mutton liver, cooked|Meat & fish|191|29.1|serving|100
+zinger|Zinger burger|KFC|318.182|12.273|burger|220|singer
+mzinger|Mighty Zinger|KFC|310.0|14.0|burger|300|mighty singer zinger burger kfc
+krunch|Krunch burger|KFC|300.0|10.625|burger|160|crunch kfc
+kpiece|KFC chicken, 1 piece|KFC|333.333|18.333|piece|120|fried broast
+hwing|Hot wing, 1 piece|KFC|300.0|17.143|wing|35|wings kfc
+twist|Twister wrap|KFC|250.0|10.0|wrap|220|kfc roll
+mcarab|McArabia chicken|McDonald's|267.227|11.345|burger|238|mac arabia mcd
+bigmac|Big Mac|McDonald's|315.152|12.626|burger|198|mcd mac
+mcchk|McChicken|McDonald's|293.785|9.04|burger|177|mcd mac
+mcburg|McDonalds chicken burger|McDonald's|333.621|11.207|burger|116|mcd mac
+mcch|McDonalds cheeseburger|McDonald's|358.974|13.675|burger|117|mcd mac cheese burger
+mcnug|McNuggets, 6 pieces|McDonald's|367.708|15.625|serving|96|nuggets mcd
+mfs|McDonalds fries, small|McDonald's|399.091|3.636|serving|110|mcd chips
+mfr|McDonalds fries, regular|McDonald's|373.377|3.896|serving|154|mcd chips
+mflur|McFlurry Oreo|McDonald's|235.377|3.774|serving|212|mcd ice cream
+pizza|Pizza slice, regular size|Cheezious & pizza|300.0|10.0|slice|100|cheezious cheesious pizza
+pzl|Pizza slice, large|Cheezious & pizza|291.667|10.833|slice|120|cheezious cheesious chicken tikka fajita
+pzcrown|Crown Crust slice, large|Cheezious & pizza|300.0|10.714|slice|140|cheezious cheesiest stuffed pizza
+bazinga|Bazinga burger|Cheezious & pizza|288.462|10.769|burger|260|cheezious cheesiest cheesious
+bazooka|Cheezious Bazooka|Cheezious & pizza|318.182|10.0|serving|220|cheesiest roll
+cstick|Cheezy sticks|Cheezious & pizza|300.0|9.333|serving|150|cheezious cheesiest
+burger|Chicken burger, local|Fast food & snacks|275.0|13.0|burger|200|
+cburg|Cheese burger, local|Fast food & snacks|304.348|12.174|burger|230|cheesy cheesiest
+mburg|Mighty burger, local|Fast food & snacks|300.0|12.667|burger|300|double patty
+bun|Bun kabab, anda shami|Fast food & snacks|294.118|8.235|burger|170|bun kebab
+shaw|Chicken shawarma|Fast food & snacks|260.0|12.0|wrap|250|
+proll|Chicken paratha roll|Fast food & snacks|275.0|11.0|roll|200|
+fries|French fries, one plate|Fast food & snacks|400.0|3.478|serving|115|chips
+lfries|Loaded fries|Fast food & snacks|283.333|7.333|plate|300|chips`.trim().split('\n').forEach(l=>{const [id,n,c,k,p,u,g,al='']=l.split('|');F[id]={n,c,k:+k,p:+p,u,g:+g,al}});
+const FAST={zinger:[550,150],mzinger:[780,150],krunch:[380,100],kpiece:[300,100],hwing:[90,15],twist:[450,100],mcarab:[536,100],bigmac:[524,100],mcchk:[420,100],mcburg:[287,100],mcch:[320,100],mcnug:[253,100],mfs:[339,100],mfr:[475,100],mflur:[399,100],pizza:[250,50],pzl:[290,60],pzcrown:[350,70],bazinga:[600,150],bazooka:[550,150],cstick:[350,100],burger:[450,100],cburg:[550,150],mburg:[750,150],bun:[400,100],shaw:[550,100],proll:[450,100],fries:[360,100],lfries:[700,150]};
 const CHECKED=new Set('egg eggf ewhite dahi milk milks bread bbread naan paratha roti puri rice chk thigh kal kalr beef liver fish tuna soy chana kdal moong ricer dalr lobr soyr chanr atta oil ghee butter mayo ketch sugar honey cucum onion carrot potato spot banana apple orange mango guava dates grapes melon anar pnut almond walnut pbut drink juice icec choc chips'.split(' '));
 const C=(chk,x)=>[['chk',chk],...x,['oil',1],['salad',1]];
 const M1=(e,d=.5)=>[['egg',e],['roti',2],['dahi',d],['salad',1]];
@@ -331,6 +357,7 @@ function render(){
  $('planbox').hidden=!planOn();$('plan').innerHTML=PLAN[wd].map((_,n)=>meal(wd,n)).join('');
  const open=all('#full details').map(d=>d.open);
  $('full').innerHTML=[1,2,3,4,5,6,0].map((d,i)=>`<div class="list" style="margin-bottom:8px"><details ${open[i]??d==wd?'open':''}><summary>${DAYS[d]}</summary>${PLAN[d].map((_,n)=>meal(d,n)).join('')}</details></div>`).join('');
+ const st=+gym[date]?.steps||0;if(document.activeElement!=$('tsteps'))$('tsteps').value=st||'';$('sbar').style.width=Math.min(100,st/100)+'%';$('sinfo').textContent=st>=10000?'10,000 step goal reached.':`${10000-st} to go for 10,000.`;
  drawGym();drawHistory(t);nav();
  $('tips').hidden=!!get('tips')||Object.keys(days).length>0;
  $('bk').hidden=!(Object.values(days).filter(d=>d.items.length).length>=3&&Date.now()-(+get('backedUp')||0)>6048e5);
@@ -373,7 +400,7 @@ function foods(){
  const s=$('q').value.trim().toLowerCase(),r=recent(),cats=[...(r.length?['Recent']:[]),'All',...new Set(Object.values(F).map(f=>f.c))];if(!cats.includes(cat))cat=cats[0];
  $('cats').innerHTML=cats.map(c=>`<button data-c="${esc(c)}" class="${!s&&c==cat?'on':''}">${esc(c)}</button>`).join('');
  const ids=s?search(s):cat=='Recent'?r:Object.keys(F).filter(i=>cat=='All'||F[i].c==cat);
- $('foods').innerHTML=ids.map(i=>{const f=F[i];return `<button class="food" data-f="${esc(i)}"><span><b>${esc(f.n)}</b><br><small>${Math.round(f.k)} kcal and ${Math.round(f.p)} g protein per 100 g. ${mine[i]?'Your food':CHECKED.has(i)?'Checked':'Estimate'}</small></span>${ico(ICON.add)}</button>`}).join('')||'<div class="item mut">Not in the list. Add your own food below.</div>';
+ $('foods').innerHTML=ids.map(i=>{const f=F[i];return `<button class="food" data-f="${esc(i)}"><span><b>${esc(f.n)}</b><br><small>${FAST[i]?`${FAST[i][0]+FAST[i][1]} kcal per ${f.u} (about ${FAST[i][0]} + ${FAST[i][1]} safety)`:`${Math.round(f.k)} kcal and ${Math.round(f.p)} g protein per 100 g. ${mine[i]?'Your food':CHECKED.has(i)?'Checked':'Estimate'}`}</small></span>${ico(ICON.add)}</button>`}).join('')||'<div class="item mut">Not in the list. Add your own food below.</div>';
 }
 const seg=(id,opts,cur)=>$(id).innerHTML=opts.map(([v,t])=>`<button data-v="${v}" class="${v==cur?'on':''}">${t}</button>`).join('');
 const isOil=()=>F[pick].c=='Oil & fat';
@@ -382,9 +409,9 @@ function sheet(){const x=F[pick],q=Math.max(0,+$('qty').value||0),a=mk(pick,q,mo
  seg('mode',[['g','Grams'],['u',esc(x.u[0].toUpperCase()+x.u.slice(1))]],mode);
  $('info').textContent=`${Math.round(a.k+o)} kcal, ${Math.round(a.p)} g protein`+(mode=='u'?` (${Math.round(a.g)} g)`:'');
  $('quick').innerHTML=(mode=='g'?[25,50,100,150,200,250,300]:[.5,1,1.5,2,3,4]).map(n=>`<button data-n="${n}">${n}${mode=='g'?' g':' ('+Math.round(n*x.g)+' g)'}</button>`).join('');
- $('oilq').textContent=pick=='eggf'||['Cooked dishes','Fast food & snacks','Sweets & drinks','My foods'].includes(x.c)?'Normal cooking oil is already counted. Did you add extra?':'Did you use oil or ghee?';
+ $('oilq').textContent=pick=='eggf'||['Cooked dishes','KFC',"McDonald's",'Cheezious & pizza','Fast food & snacks','Sweets & drinks','My foods'].includes(x.c)?'Normal cooking oil is already counted. Did you add extra?':'Did you use oil or ghee?';
  $('oilbox').hidden=isOil();seg('oiltype',[['','No'],['oil','Oil'],['ghee','Ghee'],['butter','Butter']],oil);$('oilqty').hidden=!oil;seg('oilqty',[[.5,'½ tsp'],[1,'1 tsp'],[2,'2 tsp'],[3,'3 tsp']],oiln)}
-const UNIT=['egg','eggf','ewhite','omel','roti','paratha','aparatha','naan','rnaan','bread','bbread','puri','tea','teans','coffee','gtea','samosa','oil','ghee','butter','mayo','ketch','sugar','honey','gur','almond','walnut','dates','biscuit','rusk','banana','apple','cheese','whey','pbut','pnut','chiks','cream'];
+const UNIT=['egg','eggf','ewhite','omel','roti','paratha','aparatha','naan','rnaan','bread','bbread','puri','tea','teans','coffee','gtea','samosa','oil','ghee','butter','mayo','ketch','sugar','honey','gur','almond','walnut','dates','biscuit','rusk','banana','apple','cheese','whey','pbut','pnut','chiks','cream',...Object.keys(FAST)];
 function open_(f,n=null){gkeep=null;pick=f;edit=n;const x=F[f],old=n!=null?items(date)[n]:null,prefer=old||last[f];
  if(prefer){mode=prefer.m||(prefer.g!=null?'g':'u');$('qty').value=old&&old.g!=null&&mode=='g'?old.g:prefer.q}else{mode=UNIT.includes(f)?'u':'g';$('qty').value=mode=='g'?100:1}
  oil=old?.o?.f||'';oiln=old?.o?.n||1;slot=old?slotOf(old):nowSlot();
@@ -407,7 +434,7 @@ document.addEventListener('click',e=>{
  else if(d.d){date=d.d;render();go('today')}
  else if(d.v!=null){const id=b.parentNode.id;if(id=='mode'&&d.v!=mode){gkeep??=mk(pick,+$('qty').value||0,mode).g;mode=d.v;$('qty').value=Math.round((mode=='g'?gkeep:gkeep/F[pick].g)*100)/100}if(id=='slot')slot=+d.v;if(id=='oiltype')oil=d.v;if(id=='oilqty')oiln=+d.v;sheet()}
 });
-document.addEventListener('change',e=>{const {gx,ex}=e.target.dataset;if(gx){const day=gym[date]||={};const v=Math.max(0,Math.min(500,+e.target.value||0))||'';(day[ex]||={})[gx]=v;e.target.value=v;if(v)day.w=which;put('gym',gym)}if(e.target.id=='steps'){(gym[date]||={}).steps=Math.max(0,Math.min(100000,Math.round(+e.target.value||0)))||'';e.target.value=gym[date].steps;put('gym',gym)}});
+document.addEventListener('change',e=>{const {gx,ex}=e.target.dataset;if(gx){const day=gym[date]||={};const v=Math.max(0,Math.min(500,+e.target.value||0))||'';(day[ex]||={})[gx]=v;e.target.value=v;if(v)day.w=which;put('gym',gym)}if(e.target.id=='tsteps'){(gym[date]||={}).steps=Math.max(0,Math.min(100000,Math.round(+e.target.value||0)))||'';put('gym',gym);e.target.blur();render()}if(e.target.id=='steps'){(gym[date]||={}).steps=Math.max(0,Math.min(100000,Math.round(+e.target.value||0)))||'';e.target.value=gym[date].steps;put('gym',gym)}});
 $('q').oninput=foods;$('qty').oninput=()=>{gkeep=null;sheet()};
 const step=s=>{gkeep=null;const u=mode=='g'?10:.5;$('qty').value=Math.max(u,Math.round(((+$('qty').value||0)+s*u)*10)/10);sheet()};$('minus').onclick=()=>step(-1);$('plus').onclick=()=>step(1);
 $('close').onclick=shut;$('sheet').addEventListener('cancel',e=>{e.preventDefault();shut()});
