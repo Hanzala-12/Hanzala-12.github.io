@@ -498,6 +498,7 @@ const stopAI=()=>{stopper?.abort();stopper=null};
 function parseJSON(t){t=String(t||'').replace(/<think>[\s\S]*?<\/think>/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('bad');return JSON.parse(t.slice(a,b+1))}
 const MODEL_NAMES={'google/gemma-4-31b-it:free':'Gemma 4 31B','nvidia/nemotron-3.5-super-vl:free':'Nemotron 3.5 Super VL','google/gemma-4-26b-a4b-it:free':'Gemma 4 26B'};
 const modelName=(id=ai.model)=>MODEL_NAMES[id]||aiModels?.find(m=>m.id==id)?.name.replace(/ \(.*/,'')||id;
+async function quota(){try{const r=await fetch(OR+'/key',{headers:{Authorization:'Bearer '+ai.key},signal:AbortSignal.timeout(6000)}),f=(await r.json()).data?.free_model_daily_requests;return f&&Number.isFinite(+f.remaining)?{remaining:+f.remaining,limit:+f.limit}:null}catch{return null}}
 /* only the chosen model is ever asked. A busy server gets the same model again, twice, and then an honest error */
 async function askAI(messages,{plugins,wait=60000}={}){
  stopAI();const run=genRun,pause=ms=>new Promise(r=>setTimeout(r,ms)),gap=4000-(Date.now()-lastAsk);if(gap>0)await pause(gap);if(run!=genRun)throw new Error('cancelled');
@@ -508,7 +509,10 @@ async function askAI(messages,{plugins,wait=60000}={}){
    if(r.status==401||r.status==403)throw Object.assign(new Error('OpenRouter rejected your key. Check it in Profile.'),{stop:true});
    const j=await r.json().catch(()=>({}));
    if(!r.ok||j.error){const code=+j.error?.code||r.status,why=String(j.error?.message||'').slice(0,160);
-    if(code==429)throw Object.assign(new Error(name+' hit a free limit. Wait a minute. If it stays, today\'s free requests are used up.'),{stop:true});
+    if(code==429){const info=await quota(),meta=j.error?.metadata||{},said=(why+' '+String(meta.raw||'')).toLowerCase(),left=info?` You have ${info.remaining} of ${info.limit} free requests left today.`:'';
+     if(info&&info.remaining<=0||/per[- ]day/.test(said))throw Object.assign(new Error(`Today's free requests are used up${info?` (${info.limit} a day)`:''}. Try again tomorrow. Simple foods still log without AI.`),{stop:true});
+     if(/per[- ]min/.test(said))throw Object.assign(new Error('Too many requests in one minute. Wait a minute, then tap Try again.'+left),{stop:true});
+     last_=(/upstream|provider/.test(said+' '+Object.keys(meta).join(' '))?`The free server for ${name} is full right now. This is not your daily limit.`:`${name} refused the request with a rate limit (error 429).`)+left+' Try again in a few minutes, or choose another model in Profile.';continue}
     if(code==402)throw Object.assign(new Error('OpenRouter says this needs credits.'),{stop:true});
     if(/data policy|privacy/i.test(why))throw Object.assign(new Error('OpenRouter is blocking free models for your account. Allow free endpoints at openrouter.ai/settings/privacy, then try again.'),{stop:true});
     if([500,502,503,504,529].includes(code)){last_=name+' is busy right now (error '+code+'). Your message is kept: tap Try again in a minute.';continue}
