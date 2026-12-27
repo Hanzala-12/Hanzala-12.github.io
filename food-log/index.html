@@ -461,14 +461,14 @@ function recent(){const seen=[];Object.keys(days).sort().reverse().forEach(d=>[.
 
 /* ---- meal plans: any number of them, nothing is overwritten ---- */
 const cleanName=s=>String(s??'').replace(/[<>&"'`\\]/g,'').trim().slice(0,60);
-const cleanMeals=d=>(Array.isArray(d)?d:[]).slice(0,6).map((m,n)=>({id:typeof m?.id=='string'&&/^\w+$/.test(m.id)?m.id:'d'+n,s:[0,1,2,3].includes(+m?.s)?+m.s:1,items:(Array.isArray(m?.items)?m.items:[]).filter(a=>Array.isArray(a)&&typeof a[0]=='string'&&num(a[1]??1,3000)&&+(a[1]??1)>0).slice(0,15).map(a=>[a[0],+(a[1]??1),a[2]=='g'?'g':'u'])})).filter(m=>m.items.length);
+const cleanMeals=d=>(Array.isArray(d)?d:[]).slice(0,12).map((m,n)=>({id:typeof m?.id=='string'&&/^\w+$/.test(m.id)?m.id:'d'+n,s:[0,1,2,3].includes(+m?.s)?+m.s:1,items:(Array.isArray(m?.items)?m.items:[]).filter(a=>Array.isArray(a)&&typeof a[0]=='string'&&num(a[1]??1,3000)&&+(a[1]??1)>0).slice(0,30).map(a=>[a[0],+(a[1]??1),a[2]=='g'?'g':'u'])})).filter(m=>m.items.length);
 const cleanPlans=a=>(Array.isArray(a)?a:[]).filter(p=>p&&/^p\w+$/.test(p.id)&&Array.isArray(p.days)&&p.days.length==7).slice(0,60).map(p=>({id:p.id,name:cleanName(p.name)||'My plan',...(p.from=='chicken'?{from:'chicken'}:{}),days:p.days.map(cleanMeals)}));
 let plans=cleanPlans(get('plans')),pstate=obj(get('pstate'));
 const savePlans=()=>{put('plans',plans);put('pstate',pstate)};
 const newId_=()=>'p'+Date.now().toString(36)+Math.floor(Math.random()*999);
 function addOld(o){if(o?.off){pstate.hideChicken=true;pstate.active=''}else if(Array.isArray(o?.days)&&o.days.length==7){const p=cleanPlans([{...o,id:newId_()}])[0];plans.push(p);pstate.active=p.id}}
 if(get('plan')){addOld(get('plan'));savePlans();localStorage.removeItem('plan')}
-const activeId=()=>{const a=pstate.active??((!prof||prof.plan)?'chicken':'');return a=='chicken'?(pstate.hideChicken?'':a):plans.some(p=>p.id==a)?a:''};
+const activeId=()=>{if(!planOn())return'';const a=pstate.active??((!prof||prof.plan)?'chicken':'');return a=='chicken'?(pstate.hideChicken?'':a):plans.some(p=>p.id==a)?a:''};
 const chickenDays=()=>PLAN.map(d=>cleanMeals(d.map((l,n)=>({id:'d'+n,s:n?2:1,items:l}))));
 const curPlan=()=>{const a=activeId();return a=='chicken'?{id:a,name:'Chicken plan',from:a,days:chickenDays()}:plans.find(p=>p.id==a)||null};
 const builtIn=()=>activeId()=='chicken';
@@ -576,7 +576,7 @@ function keep(it){if(it.id&&F[it.id]){if(mine[it.id]?.hidden){delete mine[it.id]
 
 /* ---- sheets ---- */
 function gen(title,body){$('gen').classList.remove('tall');$('gent').textContent=title;$('genb').innerHTML=body;if(!$('gen').open){closing=false;openDialog($('gen'))}$('gen').scrollTop=0;view=''}
-let view='',busy_=false,planDraft=(d=>d&&Array.isArray(d.days)&&d.days.length==7?d:null)(get('pdraft')),thread=[],pending=null,pick_=null,pday=null,pdate='';
+let view='',building=false,busy_=false,planDraft=(d=>d&&Array.isArray(d.days)&&d.days.length==7?d:null)(get('pdraft')),thread=[],pending=null,pick_=null,pday=null,pdate='';
 const wd=()=>at(date).getDay();
 const short_=w=>DAYS[w].slice(0,3),WEEK=[1,2,3,4,5,6,0];
 const qtyText=(q,m,f)=>m=='g'?`${q} g`:`${q} ${unit(q,f.u)}`;
@@ -601,6 +601,7 @@ function changeCard(e,n){if(e.done)return `<div class="bub ai">${ico('check')} $
  return `<div class="mcard">${e.changes.map(c=>`<div class="card soft"><b>${DAYS[c.day]}</b><small>Whole day after: ${fmt(kcalOf(afterChange(c)))} kcal, ${Math.round(protOf(afterChange(c)))} g protein</small>${c.meals.map(m=>{const was=oldText(oldMeals(c.day,m.s));return `<p><b>${SLOTS[m.s]}</b><br>${m.items.length?m.items.map(it=>`${esc(it.food.n)}, ${qtyText(+it.q,it.m,it.food)}`).join('; '):'Removed'}${was?`<br><span class="mut">Was: ${was}</span>`:''}</p>`}).join('')}</div>`).join('')}${e.note?`<p class="mut">${esc(e.note)}</p>`:''}${low?'<p class="err">A day here would be under 1,200 kcal, which is too little. Ask for more food.</p>':`<button class="btn go wide" data-a="apply" data-x="${n}">Change my plan</button>`}</div>`}
 function drawChat(){if(view!='chat')return;
  $('thread').innerHTML=thread.length?thread.map((e,n)=>e.who=='me'?`<div class="bub me">${e.img?'<small>Photo</small> ':''}${esc(e.text)}</div>`:e.who=='meal'?mealCard(e,n):e.who=='change'?changeCard(e,n):e.who=='key'?`<div class="mcard"><b>Add your free key to use the AI</b><p class="mut">Make one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>, then paste it here. It stays on this phone.</p><input class="inp" id="ckey" type="password" autocomplete="off" placeholder="sk-or-v1-..." aria-label="OpenRouter API key"><button class="btn go wide" data-a="ckey">Save and send</button></div>`:e.who=='wait'?'<div class="wait"><i></i><i></i><i></i></div><button class="btn" data-a="stop">Stop</button>':`<div class="bub ai">${esc(e.text)}${e.retry?'<button class="btn wide" data-a="retry">Try again</button>':''}</div>`).join(''):`<p class="mut hello">Say what you ate, send a photo, ask a food question, or ask me to change your plan.</p><div class="ideas">${['2 roti, 1 cup dal','Can I eat biryani tonight?',`Change ${DAYS[(new Date().getDay()+1)%7]} lunch to eggs`].map(x=>`<button data-a="idea" data-x="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+ if(building)$('thread').insertAdjacentHTML('beforeend','<div class="bub ai">Writing your plan. <button class="btn" data-a="stop">Stop</button></div>');
  const g=$('gen');g.scrollTop=g.scrollHeight}
 function context(){const t=goals(),l=items(today),[k,p]=total(l),w=new Date().getDay(),cur=curPlan();
  return `ABOUT THIS PERSON (use it for advice and plan changes): today is ${DAYS[w]} (day ${w}, Sunday is day 0). Daily target ${t.k} kcal and ${t.p} g protein. Eaten today: ${Math.round(k)} kcal, ${Math.round(p)} g protein${l.length?' ('+l.slice(-12).map(x=>x.n).join(', ')+')':''}. Left today: ${Math.round(t.k-k)} kcal.
@@ -626,7 +627,7 @@ async function run_(text,img){
   else{const l=(Array.isArray(r.items)?r.items:[]).slice(0,20).map(readItem).filter(Boolean);out=l.length?{who:'meal',draft:{items:l,note:String(r.note||'').slice(0,200),slot:wanted??nowSlot()}}:{who:'ai',text:'I could not find any food in that.'}}}
  catch(e){out={who:'ai',text:e.message=='cancelled'||e.name=='AbortError'?'Stopped.':e.message,retry:true};pending={text,img}}
  busy_=false;thread=thread.filter(e=>e!==wait);thread.push(out);thread=thread.slice(-30);drawChat();if(view!='chat'||!$('gen').open)say('The AI has answered. Open AI helper.')}
-function logMeal(n){const e=thread[n],dr=e?.draft;if(!dr?.items.length||e.done)return;const d=date,before=items(d),list=dr.items.map(it=>({...mk(keep(it),it.q,it.m),s:dr.slot}));addItems(list);e.done=`Logged ${list.length} food${list.length>1?'s':''} to ${SLOTS[dr.slot].toLowerCase()}${d==today?'':', '+nice(d)}`;buzz(1);drawChat();say('Logged',()=>{save(d,{items:before});delete e.done;drawChat()})}
+function logMeal(n){newDay();const e=thread[n],dr=e?.draft;if(!dr?.items.length||e.done)return;const d=date,before=items(d),list=dr.items.map(it=>({...mk(keep(it),it.q,it.m),s:dr.slot}));addItems(list);e.done=`Logged ${list.length} food${list.length>1?'s':''} to ${SLOTS[dr.slot].toLowerCase()}${d==today?'':', '+nice(d)}`;buzz(1);drawChat();say('Logged',()=>{save(d,{items:before});delete e.done;drawChat()})}
 function applyChange(n){const e=thread[n];if(!e||e.done)return;const names=e.changes.map(c=>DAYS[c.day]).join(', '),before=snapshot();
  if(!curPlan()&&addPlan({name:'My plan',days:[0,1,2,3,4,5,6].map(()=>[])},'New plan made')===false)return;
  changePlan(days_=>e.changes.forEach(c=>c.meals.forEach(m=>{const day=days_[c.day],at_=day.findIndex(x=>x.s==m.s),id=at_<0?newId_():day[at_].id,rest=day.filter(x=>x.s!=m.s);if(m.items.length)rest.push({id,s:m.s,items:m.items.map(it=>[keep(it),it.q,it.m])});days_[c.day]=rest.sort((a,b)=>a.s-b.s)})));
@@ -638,7 +639,7 @@ function pickList(){const q=$('esearch').value.trim(),l=q?search(q).slice(0,12):
  $('eres').innerHTML=list.map(i=>`<button class="eres" data-a="picked" data-x="${esc(i)}"><span>${esc(F[i].n)}</span><small>${Math.round(F[i].k*(isUnit(i)?F[i].g:100)/100)} kcal per ${isUnit(i)?esc(F[i].u):'100 g'}</small></button>`).join('')||'<p class="mut">No match. Add it from the Add tab with a packet label, or ask the AI.</p>'}
 
 /* the plan screen */
-function addFood(w,n,s){picker(`Add to ${DAYS[w]} ${SLOTS[s].toLowerCase()}`,f=>{const [q,m]=portion(f);shut();changePlan(days_=>{if(n==null)days_[w].push({id:newId_(),s,items:[[f,q,m]]});else days_[w][n].items.push([f,q,m]);days_[w].sort((a,b)=>a.s-b.s)},F[f].n+' added to the plan')})}
+function addFood(w,n,s){picker(`Add to ${DAYS[w]} ${SLOTS[s].toLowerCase()}`,f=>{const [q,m]=portion(f);shut();const list=curPlan()?.days[w]||[],at_=n??list.findIndex(x=>x.s==s);if(at_>=0?list[at_].items.length>=30:list.length>=12)return say('This day is full. Remove something first.');changePlan(days_=>{if(at_<0)days_[w].push({id:newId_(),s,items:[[f,q,m]]});else days_[w][at_].items.push([f,q,m]);days_[w].sort((a,b)=>a.s-b.s)},F[f].n+' added to the plan')})}
 function foodSheet(w,n,i){const a=curPlan().days[w][n].items[i],f=F[a[0]];let mode_=a[2];
  gen(f.n,`<p class="mut">${DAYS[w]}, ${SLOTS[curPlan().days[w][n].s].toLowerCase()}</p><label class="field">Amount<input id="pq" type="number" inputmode="decimal" step="any" min="0" value="${a[1]}"></label><div class="seg"><button data-a="pmode" data-x="u" class="${mode_=='u'?'on':''}">${esc(f.u)}</button><button data-a="pmode" data-x="g" class="${mode_=='g'?'on':''}">Grams</button></div><p class="mut" id="pinfo"></p>
  <div class="row"><button class="btn grow" data-a="preplace">${ico('history')} Replace</button><button class="btn grow" data-a="premove">${ico('trash')} Remove</button></div><button class="btn go wide" data-a="psave" style="margin-top:10px">Save</button>`);view='food';
@@ -655,11 +656,11 @@ function makePlan(){if(!aiReady())return needKey();const t=goals();
  gen('Make my plan with AI',`<label class="field">What should it be like?<textarea id="pwish" rows="4" placeholder="Cheap, 2 meals a day, no soya, chicken twice a week"></textarea></label><p class="mut">It aims for your target: ${fmt(Math.max(1300,t.k))} kcal and ${t.p} g protein a day. This is not medical advice.</p><button class="btn go wide" data-a="pmake">Make the plan</button>`)}
 function importPlan(){if(!aiReady())return needKey();
  gen('Plan from a file',`<p class="mut">A PDF or a photo of your plan, up to 5 MB. Or paste the text.</p><button class="btn wide" data-a="pfile">Choose PDF or photo</button><label class="field">Or paste it<textarea id="ptext" rows="5"></textarea></label><button class="btn go wide" data-a="ptext">Read this text</button>`)}
-async function buildPlan(content,plugins,back){if(busy_)return say('Wait for the current answer');busy_=true;gen('Your plan','<div class="wait"><i></i><i></i><i></i></div><p class="mut" style="text-align:center">Writing your plan. This can take a minute or two. You can close this.</p>');view='building';
+async function buildPlan(content,plugins,back){if(busy_)return say('Wait for the current answer');busy_=true;gen('Your plan','<div class="wait"><i></i><i></i><i></i></div><p class="mut" style="text-align:center">Writing your plan. This can take a minute or two. You can close this.</p><button class="btn wide" data-a="stop">Stop</button>');view='building';building=true;
  let err_='';try{const r=await askAI([{role:'system',content:PLAN_SYS()},{role:'user',content}],{plugins,wait:150000});
   const src=r.error?[]:(Array.isArray(r.days)?r.days:[]).slice(0,7).map(toMeals).filter(d=>d.length);
   if(!src.length)err_=r.error?String(r.error).slice(0,200):'I could not read a plan from that.';else {planDraft={name:cleanName(r.name)||'My plan',days:[0,1,2,3,4,5,6].map(i=>src[i%src.length]),n:src.length,back};put('pdraft',planDraft)}}
- catch(e){err_=e.message}busy_=false;const watching=view=='building'&&$('gen').open;
+ catch(e){err_=e.message}busy_=building=false;const watching=view=='building'&&$('gen').open;if(err_=='cancelled'||/abort/i.test(err_))err_='Stopped.';if(view=='chat')drawChat();
  if(err_){if(watching)gen('Your plan',`<p class="err" role="alert">${esc(err_)}</p><button class="btn wide" data-a="${back}">Try again</button>`);else say(err_);return}
  if(watching)showDraft();else{render();say('Your plan is ready. Open Plan to see it.')}}
 function showDraft(){const d=planDraft;if(!d)return;const t=goals(),avg=d.days.reduce((a,x)=>a+kcalOf(x),0)/7,low=d.days.some(x=>kcalOf(x)<1200),off=Math.abs(avg-t.k)>t.k*.1;
@@ -986,7 +987,7 @@ $('share').onclick=()=>navigator.share?navigator.share({title:'Food Log',url}).c
 $('ibtn').onclick=()=>{if(/Android/.test(navigator.userAgent))location.href=APK;else if(/iPhone|iPad/.test(navigator.userAgent))say('In Safari: Share, then Add to Home Screen');else say('Open this page on your Android phone')};
 $('ibtn').hidden=installed;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.();
-function newDay(){if(document.activeElement?.tagName=='INPUT'||document.querySelector('dialog[open]'))return;const t=iso(new Date());if(t!=today){if(date==today)date=t;today=t;month=date.slice(0,7)}}
+function newDay(){if(document.activeElement?.tagName=='INPUT'||document.querySelector('dialog[open]')&&!($('gen').open&&view=='chat'))return;const t=iso(new Date());if(t!=today){if(date==today)date=t;today=t;month=date.slice(0,7);if($('gen').open)drawChat()}}
 setInterval(()=>{newDay();if(document.activeElement?.tagName!='INPUT'&&!sw0)render()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();render();if(tab=='me')drawMe()}});
 
