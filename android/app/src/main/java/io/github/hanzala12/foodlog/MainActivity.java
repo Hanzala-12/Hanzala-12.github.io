@@ -2,6 +2,7 @@ package io.github.hanzala12.foodlog;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -40,6 +41,7 @@ public class MainActivity extends Activity implements SensorEventListener {
   private static final String HC_STEPS = "android.permission.health.READ_STEPS";
   private WebView web;
   private ValueCallback<Uri[]> picker;
+  private Uri shot; // where the camera writes a new photo
   private SharedPreferences prefs;
   private long seen = -1; // last sensor value while the app has been open
 
@@ -62,7 +64,14 @@ public class MainActivity extends Activity implements SensorEventListener {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (picker != null) picker.onReceiveValue(null);
         picker = cb;
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        boolean images = false, only = true;
+        for (String t : p.getAcceptTypes()) { if (t.startsWith("image")) images = true; else only = false; }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(images && only ? "image/*" : "*/*");
+        shot = null;
+        if (images) {
+          Intent camera = cameraIntent();
+          if (camera != null) i = Intent.createChooser(i, "Add a photo").putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { camera });
+        }
         try { startActivityForResult(i, 1); } catch (Exception e) { picker = null; return false; }
         return true;
       }
@@ -70,6 +79,20 @@ public class MainActivity extends Activity implements SensorEventListener {
     setContentView(web);
     web.loadUrl(HOME);
     if (state == null && !allowed()) askPermissions();
+  }
+
+  private Intent cameraIntent() {
+    try {
+      ContentValues v = new ContentValues();
+      v.put(MediaStore.Images.Media.DISPLAY_NAME, "foodlog-" + System.currentTimeMillis() + ".jpg");
+      v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+      shot = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+      if (shot == null) return null;
+      Intent c = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, shot)
+          .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      c.setClipData(ClipData.newRawUri("", shot));
+      return c;
+    } catch (Exception e) { shot = null; return null; }
   }
 
   private boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
@@ -87,7 +110,13 @@ public class MainActivity extends Activity implements SensorEventListener {
 
   @Override protected void onActivityResult(int req, int result, Intent data) {
     if (req == 1 && picker != null) {
-      picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+      Uri[] files = WebChromeClient.FileChooserParams.parseResult(result, data);
+      // The camera returns no data: the photo is at the address we gave it.
+      boolean tookPhoto = result == RESULT_OK && (data == null || data.getData() == null) && shot != null;
+      if (tookPhoto) files = new Uri[] { shot };
+      else if (shot != null) { try { getContentResolver().delete(shot, null, null); } catch (Exception ignored) { } }
+      shot = null;
+      picker.onReceiveValue(files);
       picker = null;
     }
   }
